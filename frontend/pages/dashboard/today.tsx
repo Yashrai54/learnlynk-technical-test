@@ -30,7 +30,20 @@ export default function TodayDashboard() {
       //   .select("*")
       //   .eq("status", "open");
 
-      setTasks([]);
+      const today = new Date()
+      const todayStr = today.toISOString().split("T")[0];
+
+      const {data,error} = await supabase.from("tasks")
+      .select("*").
+      eq("status","open")
+      .gte("due_at",`${todayStr}T00:00:00Z`)
+      .lte("due_at",`${todayStr}T23:59:59Z`)
+
+      if(error){
+         console.error(error)
+      }
+
+      setTasks(data || []);
     } catch (err: any) {
       console.error(err);
       setError("Failed to load tasks");
@@ -44,6 +57,17 @@ export default function TodayDashboard() {
       // TODO:
       // - Update task.status to 'completed'
       // - Re-fetch tasks or update state optimistically
+      const {data,error} = await supabase.from("tasks")
+      .update({status:"completed",updated_at:new Date().toISOString()})
+      .eq("id",id)
+      .select()
+      .single();
+
+      if(error){
+        console.error(error)
+        return;
+      }
+      setTasks(prev=>prev.map(task=>task.id==id?{...task,status:"completed"}:task));
     } catch (err: any) {
       console.error(err);
       alert("Failed to update task");

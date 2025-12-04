@@ -34,7 +34,19 @@ serve(async (req: Request) => {
     // TODO: validate application_id, task_type, due_at
     // - check task_type in VALID_TYPES
     // - parse due_at and ensure it's in the future
-
+    if (!application_id) {
+      return new Response(JSON.stringify({ error: "application id not provided" }), { status: 400 })
+    }
+    if (!VALID_TYPES.includes(task_type as typeof VALID_TYPES[number])) {
+      return new Response(JSON.stringify({ error: "invalid task type" }), { status: 400 })
+    }
+    const dueDate = new Date(due_at as string)
+    if (isNaN(dueDate.getTime())) {
+      return new Response(JSON.stringify({ error: "invalid due_at" }), { status: 400 })
+    }
+    if (dueDate <= new Date()) {
+      return new Response(JSON.stringify({ error: "Date must be in the future" }), { status: 400 })
+    }
     // TODO: insert into tasks table using supabase client
 
     // Example:
@@ -51,10 +63,30 @@ serve(async (req: Request) => {
     //   status: 200,
     //   headers: { "Content-Type": "application/json" },
     // });
+    const jwtClaims = JSON.parse(
+      req.headers.get("Authorization")?.replace("Bearer ", "") || "{}"
+    );
+    const tenantId = jwtClaims["tenant_id"];
+
+
+    const { data, error } = await supabase.from("tasks")
+      .insert(
+        {
+          application_id,
+          type: task_type,
+          due_at: dueDate.toISOString(),
+          title: "",
+          tenant_id:tenantId
+      }
+      ).select().single()
+
+    if (error) {
+      return new Response(JSON.stringify({ error: error.message }), { status: 500 });
+    }
 
     return new Response(
-      JSON.stringify({ error: "Not implemented. Please complete this function." }),
-      { status: 501, headers: { "Content-Type": "application/json" } },
+      JSON.stringify({ success: true, task_id: data.id }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
     );
   } catch (err) {
     console.error(err);
